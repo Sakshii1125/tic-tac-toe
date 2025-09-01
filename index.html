@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link href='https://fonts.googleapis.com/css?family=Aclonica' rel='stylesheet'>
+  <title>Tic Tac Toe</title>
+  <style>
+    body { 
+      text-align: center; 
+      font-family: Arial, sans-serif;
+      background: linear-gradient(to right, #eea569, #e9c9d6);
+      color: white;
+      overflow-x: hidden;
+    }
+    .board { 
+      display: grid; 
+      grid-template-columns: repeat(3, 100px); 
+      gap: 5px; 
+      width: 320px; 
+      margin: auto; 
+      padding: 20px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 10px;
+      position: relative;
+    }
+    .cell {
+      width: 100px; height: 100px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 2em; 
+      background-color: rgb(175, 168, 221);
+      border: 2px solid black; 
+      cursor: pointer;
+      transition: transform 0.2s ease;
+      position: relative;
+      z-index: 1;
+    }
+    .cell:hover {
+      background-color: #f7a187;
+      transform: scale(1.1);
+    }
+    button {
+      background: white;
+      border: none;
+      padding: 10px 20px;
+      font-size: 16px;
+      font-weight: bold;
+      border-radius: 5px;
+      cursor: pointer;
+      margin: 10px;
+      transition: 0.3s;
+      color: #ff4d6d;
+    }
+    button:hover {
+      background: #ff4d6d;
+      color: white;
+    }
+    button.active {
+  background: #ff4d6d; /* active color */
+  color: white;
+}
+    /* Winning line */
+    .win-line {
+      position: absolute;
+      height: 5px;
+      background: red;
+      transform-origin: left center;
+      z-index: 2;
+    }
+    #confettiCanvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none; /* clicks pass through */
+      z-index: 9999; /* keep it on top */
+    }
+    /* Mobile responsiveness */
+@media (max-width: 500px) {
+  .board {
+    grid-template-columns: repeat(3, 70px);
+    width: 230px;
+    padding: 15px;
+  }
+  .cell {
+    width: 70px;
+    height: 70px;
+    font-size: 1.5em;
+  }
+  button {
+    padding: 8px 16px;
+    font-size: 14px;
+    margin: 5px;
+  }
+}
+
+  </style>
+</head>
+<body>
+  <h1 style="font-family: 'Aclonica';color: black;">TIC-TAC-TOE</h1>
+  
+  <!-- Game mode selection -->
+<div>
+  <button id="playerBtn" onclick="setMode('player')">Play 2 Players</button>
+  <button id="computerBtn" onclick="setMode('computer')">Play with Computer</button>
+</div>
+
+  
+  <div class="board" id="board"></div>
+  <h2 id="status"></h2>
+  <button onclick="resetGame()">Reset</button>
+
+  <canvas id="confettiCanvas"></canvas>
+
+  <script>
+    let board = ["", "", "", "", "", "", "", "", ""];
+    let currentPlayer = "X";
+    let gameMode = "player"; // default
+    const boardDiv = document.getElementById("board");
+    const statusText = document.getElementById("status");
+    let winLine;
+
+    function setMode(mode) {
+  gameMode = mode;
+  resetGame();
+
+  // Update button styles
+  document.getElementById('playerBtn').classList.toggle('active', mode === 'player');
+  document.getElementById('computerBtn').classList.toggle('active', mode === 'computer');
+}
+
+    function checkWinner() {
+      const winPatterns = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8],
+        [0, 3, 6], [1, 4, 7], [2, 5, 8],
+        [0, 4, 8], [2, 4, 6]
+      ];
+      for (let pattern of winPatterns) {
+        let [a, b, c] = pattern;
+        if (board[a] && board[a] === board[b] && board[a] === board[c]) {
+          const winner = board[a];
+          if (gameMode === "computer") {
+            statusText.textContent = winner === "O" ? "AI Wins!" : "You Win!";
+          } else {
+            statusText.textContent = `${winner} Wins!`;
+          }
+          statusText.style.color = "black";
+          statusText.style.fontFamily='Angkor'
+          drawWinLine(a, b, c);
+          startConfetti();
+          return true;
+        }
+      }
+      if (!board.includes("")) {
+        statusText.textContent = "It's a Draw!";
+        statusText.style.color = "black";
+        statusText.style.fontFamily='Angkor'
+        return true;
+      }
+      return false;
+    }
+
+    function handleClick(index) {
+      if (board[index] || statusText.textContent) return;
+      board[index] = currentPlayer;
+      renderBoard();
+      if (!checkWinner()) {
+        currentPlayer = currentPlayer === "X" ? "O" : "X";
+        if (gameMode === "computer" && currentPlayer === "O") {
+          computerMove();
+        }
+      }
+    }
+
+    function findWinningMove(player) {
+      const winPatterns = [
+        [0, 1, 2], [3, 4, 5], [6, 7, 8],
+        [0, 3, 6], [1, 4, 7], [2, 5, 8],
+        [0, 4, 8], [2, 4, 6]
+      ];
+      for (let [a, b, c] of winPatterns) {
+        const line = [a, b, c];
+        const values = line.map(i => board[i]);
+        const countPlayer = values.filter(v => v === player).length;
+        const countEmpty = values.filter(v => v === "").length;
+        if (countPlayer === 2 && countEmpty === 1) {
+          return line[values.indexOf("")];
+        }
+      }
+      return null;
+    }
+
+    function computerMove() {
+      if (statusText.textContent) return;
+
+      //  Add mistake chance (30%)
+      if (Math.random() < 0.3) {
+        let empties = board.map((v, i) => v === "" ? i : null).filter(i => i !== null);
+        let randomChoice = empties[Math.floor(Math.random() * empties.length)];
+        setTimeout(() => handleClick(randomChoice), 350);
+        return;
+      }
+
+      // 1) Win if possible
+      let move = findWinningMove("O");
+      if (move !== null) { setTimeout(() => handleClick(move), 350); return; }
+
+      // 2) Block player
+      move = findWinningMove("X");
+      if (move !== null) { setTimeout(() => handleClick(move), 350); return; }
+
+      // 3) Take center
+      if (board[4] === "") { setTimeout(() => handleClick(4), 350); return; }
+
+      // 4) Take corner
+      const corners = [0, 2, 6, 8].filter(i => board[i] === "");
+      if (corners.length) {
+        const choice = corners[Math.floor(Math.random() * corners.length)];
+        setTimeout(() => handleClick(choice), 350);
+        return;
+      }
+
+      // 5) Else random
+      const empties = board.map((v, i) => v === "" ? i : null).filter(i => i !== null);
+      if (empties.length) {
+        const choice = empties[Math.floor(Math.random() * empties.length)];
+        setTimeout(() => handleClick(choice), 350);
+      }
+    }
+
+    function renderBoard() {
+      boardDiv.innerHTML = "";
+      board.forEach((val, index) => {
+        let cell = document.createElement("div");
+        cell.classList.add("cell");
+        cell.textContent = val;
+        cell.onclick = () => handleClick(index);
+        boardDiv.appendChild(cell);
+      });
+    }
+
+    function resetGame() {
+      board = ["", "", "", "", "", "", "", "", ""];
+      currentPlayer = "X";
+      statusText.textContent = "";
+      statusText.style.color = "black";
+      if (winLine) {
+        winLine.remove();
+        winLine = null;
+      }
+      stopConfetti();
+      renderBoard();
+    }
+
+    function drawWinLine(a, b, c) {
+      const cells = boardDiv.children;
+      const rectA = cells[a].getBoundingClientRect();
+      const rectC = cells[c].getBoundingClientRect();
+      const boardRect = boardDiv.getBoundingClientRect();
+
+      let x1 = rectA.left + rectA.width / 2 - boardRect.left;
+      let y1 = rectA.top + rectA.height / 2 - boardRect.top;
+      let x2 = rectC.left + rectC.width / 2 - boardRect.left;
+      let y2 = rectC.top + rectC.height / 2 - boardRect.top;
+
+      let length = Math.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2);
+      let angle = Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI;
+
+      winLine = document.createElement("div");
+      winLine.classList.add("win-line");
+      winLine.style.width = length + "px";
+      winLine.style.left = x1 + "px";
+      winLine.style.top = y1 + "px";
+      winLine.style.transform = `rotate(${angle}deg)`;
+      boardDiv.appendChild(winLine);
+    }
+
+    // --- Confetti ---
+    const canvas = document.getElementById("confettiCanvas");
+    const ctx = canvas.getContext("2d");
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+    let confettiParticles = [];
+    let confettiInterval;
+
+    function startConfetti() {
+      confettiParticles = [];
+      for (let i = 0; i < 150; i++) {
+        confettiParticles.push({
+          x: Math.random() * canvas.width,
+          y: Math.random() * canvas.height - canvas.height,
+          r: Math.random() * 6 + 2,
+          d: Math.random() * 100,
+          color: `hsl(${Math.random() * 360},100%,50%)`,
+          tilt: Math.random() * 10 - 10
+        });
+      }
+      confettiInterval = setInterval(drawConfetti, 20);
+      setTimeout(stopConfetti, 5000);
+    }
+
+    function drawConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiParticles.forEach(p => {
+        ctx.beginPath();
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x, p.y, p.r, p.r);
+        ctx.fill();
+        p.y += Math.cos(p.d) + 1 + p.r / 2;
+        p.x += Math.sin(p.d);
+        if (p.y > canvas.height) {
+          p.y = -10;
+          p.x = Math.random() * canvas.width;
+        }
+      });
+    }
+
+    function stopConfetti() {
+      clearInterval(confettiInterval);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+    }
+
+    window.addEventListener('resize', () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    });
+
+    renderBoard();
+  </script>
+</body>
+</html>
